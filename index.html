@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Todo List - Task Manager</title>
+    <meta name="description" content="Aplikasi todo list modern dengan fitur drag & drop, deadline, dan filter">
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <!-- SheetJS for Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1 class="app-title">
+                    <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 11l3 3L22 4"/>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                    </svg>
+                    Todo List
+                </h1>
+                <div class="header-actions">
+                    <div class="stats">
+                        <span class="stat-item">
+                            <span class="stat-label">Total:</span>
+                            <span class="stat-value" id="totalTasks">0</span>
+                        </span>
+                        <span class="stat-item">
+                            <span class="stat-label">Selesai:</span>
+                            <span class="stat-value" id="completedTasks">0</span>
+                        </span>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="icon-btn sync-btn" id="syncBtn" title="Sync dengan Cloud">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"/>
+                                <polyline points="1 20 1 14 7 14"/>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                            </svg>
+                            <span class="sync-status" id="syncStatus"></span>
+                        </button>
+                        <button class="icon-btn excel-btn" id="exportExcelBtn" title="Export ke Excel">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="12" y1="18" x2="12" y2="12"/>
+                                <line x1="9" y1="15" x2="15" y2="15"/>
+                            </svg>
+                        </button>
+                        <button class="icon-btn import-btn" id="importExcelBtn" title="Import dari Excel">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="12" y1="11" x2="12" y2="17"/>
+                                <polyline points="9 14 12 11 15 14"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Add Task Form -->
+        <section class="add-task-section">
+            <form class="add-task-form" id="addTaskForm">
+                <div class="form-group">
+                    <input 
+                        type="text" 
+                        id="taskInput" 
+                        class="task-input" 
+                        placeholder="Apa yang ingin Anda kerjakan?"
+                        autocomplete="off"
+                        required
+                    >
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="deadlineInput" class="form-label">
+                            <svg class="label-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                                <line x1="16" y1="2" x2="16" y2="6"/>
+                                <line x1="8" y1="2" x2="8" y2="6"/>
+                                <line x1="3" y1="10" x2="21" y2="10"/>
+                            </svg>
+                            Deadline
+                        </label>
+                        <input 
+                            type="datetime-local" 
+                            id="deadlineInput" 
+                            class="deadline-input"
+                        >
+                    </div>
+                    <button type="submit" class="add-button">
+                        <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"/>
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        <span>Tambah Task</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Controls: Search & Filter -->
+        <section class="controls">
+            <div class="search-container">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="m21 21-4.35-4.35"/>
+                </svg>
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    class="search-input" 
+                    placeholder="Cari task..."
+                    autocomplete="off"
+                >
+            </div>
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-filter="all">
+                    Semua
+                    <span class="filter-count" id="countAll">0</span>
+                </button>
+                <button class="filter-btn" data-filter="pending">
+                    Pending
+                    <span class="filter-count" id="countPending">0</span>
+                </button>
+                <button class="filter-btn" data-filter="completed">
+                    Selesai
+                    <span class="filter-count" id="countCompleted">0</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Tasks List -->
+        <section class="tasks-section">
+            <div class="tasks-container" id="tasksContainer">
+                <!-- Tasks akan dirender di sini -->
+            </div>
+            
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 11l3 3L22 4"/>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                </svg>
+                <h3 class="empty-title">Tidak Ada Task</h3>
+                <p class="empty-description">Mulai dengan menambahkan task baru di atas</p>
+            </div>
+
+            <!-- No Results State -->
+            <div class="empty-state" id="noResultsState" style="display: none;">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="m21 21-4.35-4.35"/>
+                </svg>
+                <h3 class="empty-title">Task Tidak Ditemukan</h3>
+                <p class="empty-description">Coba kata kunci lain atau filter berbeda</p>
+            </div>
+        </section>
+
+        <!-- Delete All Button -->
+        <section class="actions">
+            <button class="delete-all-btn" id="deleteAllBtn">
+                <svg class="button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    <line x1="10" y1="11" x2="10" y2="17"/>
+                    <line x1="14" y1="11" x2="14" y2="17"/>
+                </svg>
+                Hapus Semua Task
+            </button>
+        </section>
+    </div>
+
+    <!-- Edit Modal -->
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Edit Task</h2>
+                <button class="close-btn" id="closeModalBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <form class="modal-form" id="editTaskForm">
+                <div class="form-group">
+                    <label for="editTaskInput" class="form-label">Task</label>
+                    <input 
+                        type="text" 
+                        id="editTaskInput" 
+                        class="task-input" 
+                        required
+                    >
+                </div>
+                <div class="form-group">
+                    <label for="editDeadlineInput" class="form-label">Deadline</label>
+                    <input 
+                        type="datetime-local" 
+                        id="editDeadlineInput" 
+                        class="deadline-input"
+                    >
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="cancel-btn" id="cancelEditBtn">Batal</button>
+                    <button type="submit" class="save-btn">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div class="toast" id="toast">
+        <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        <span class="toast-message" id="toastMessage"></span>
+    </div>
+
+    <!-- Hidden file input for Excel import -->
+    <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display: none;">
+
+    <!-- Sync Settings Modal -->
+    <div class="modal" id="syncModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Pengaturan Sync</h2>
+                <button class="close-btn" id="closeSyncModalBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="sync-info">
+                    <p class="info-text">Untuk mengakses todo list di banyak perangkat, masukkan Sync ID yang sama di semua perangkat Anda.</p>
+                    
+                    <div class="form-group">
+                        <label for="syncIdInput" class="form-label">Sync ID</label>
+                        <div class="input-with-button">
+                            <input 
+                                type="text" 
+                                id="syncIdInput" 
+                                class="task-input" 
+                                placeholder="Masukkan Sync ID..."
+                            >
+                            <button type="button" class="generate-btn" id="generateIdBtn">
+                                Generate ID
+                            </button>
+                        </div>
+                        <small class="help-text">Simpan Sync ID ini untuk digunakan di perangkat lain</small>
+                    </div>
+
+                    <div class="sync-status-info">
+                        <div class="status-item">
+                            <span class="status-label">Status:</span>
+                            <span class="status-badge" id="connectionStatus">Terputus</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Terakhir Sync:</span>
+                            <span id="lastSyncTime">-</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" class="cancel-btn" id="cancelSyncBtn">Batal</button>
+                    <button type="button" class="save-btn" id="saveSyncBtn">Simpan & Sync</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
